@@ -13,7 +13,9 @@ const createSchema = z.object({
   receiverClientId: z.number().int().positive(),
   amount: z.number().int().positive(),
   sendingAgencyId: z.number().int().positive(),
-  payingAgencyId: z.number().int().positive()
+  payingAgencyId: z.number().int().positive(),
+  paymentMethod: z.enum(['AGENCY_CASH', 'AIRTEL_MONEY', 'MOOV_MONEY', 'BANK_CARD']).optional(),
+  paymentReference: z.string().max(120).optional().or(z.literal(''))
 });
 
 const paySchema = z.object({

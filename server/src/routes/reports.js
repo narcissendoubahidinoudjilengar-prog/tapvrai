@@ -51,7 +51,7 @@ router.get('/transfers', requireRoles('ADMIN', 'PROVINCE_MANAGER', 'AGENCY_MANAG
   let where = `t.created_at BETWEEN ? AND ? AND ${scope.sql}`;
   if (req.query.status) { where += ' AND t.status = ?'; params.push(req.query.status); }
   if (req.query.agencyId) { where += ' AND (t.sending_agency_id = ? OR t.paying_agency_id = ?)'; params.push(Number(req.query.agencyId), Number(req.query.agencyId)); }
-  const rows = db.prepare(`SELECT t.public_ref,t.status,t.amount,t.fee,t.total,t.currency,t.created_at,t.paid_at,
+  const rows = db.prepare(`SELECT t.public_ref,t.status,t.amount,t.fee,t.total,t.currency,t.created_at,t.paid_at,t.payment_method,t.payment_reference,
       sc.full_name AS sender, rc.full_name AS receiver, sa.name AS sending_agency, pa.name AS paying_agency, u.full_name AS agent
     FROM transfers t JOIN clients sc ON sc.id=t.sender_client_id JOIN clients rc ON rc.id=t.receiver_client_id
     JOIN agencies sa ON sa.id=t.sending_agency_id JOIN agencies pa ON pa.id=t.paying_agency_id
@@ -87,14 +87,14 @@ router.get('/commissions', requireRoles('ADMIN', 'PROVINCE_MANAGER', 'AGENCY_MAN
 router.get('/export/transfers.csv', requireRoles('ADMIN', 'PROVINCE_MANAGER', 'AGENCY_MANAGER', 'AGENT'), (req, res) => {
   const { from, to } = dateRange(req);
   const scope = transferScopeSql(req.user, 't');
-  const rows = db.prepare(`SELECT t.public_ref,t.status,t.amount,t.fee,t.total,t.created_at,t.paid_at,
+  const rows = db.prepare(`SELECT t.public_ref,t.status,t.amount,t.fee,t.total,t.created_at,t.paid_at,t.payment_method,t.payment_reference,
       sc.full_name AS sender, rc.full_name AS receiver, sa.name AS sending_agency, pa.name AS paying_agency
     FROM transfers t JOIN clients sc ON sc.id=t.sender_client_id JOIN clients rc ON rc.id=t.receiver_client_id
     JOIN agencies sa ON sa.id=t.sending_agency_id JOIN agencies pa ON pa.id=t.paying_agency_id
     WHERE t.created_at BETWEEN ? AND ? AND ${scope.sql} ORDER BY t.created_at DESC`).all(from, to, ...scope.params);
   const escape = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
-  const csv = ['reference;statut;montant;frais;total;expediteur;beneficiaire;agence_envoi;agence_paiement;cree_le;paie_le',
-    ...rows.map((r) => [r.public_ref,r.status,r.amount,r.fee,r.total,r.sender,r.receiver,r.sending_agency,r.paying_agency,r.created_at,r.paid_at].map(escape).join(';'))
+  const csv = ['reference;statut;montant;frais;total;expediteur;beneficiaire;agence_envoi;agence_paiement;paiement;reference_paiement;cree_le;paie_le',
+    ...rows.map((r) => [r.public_ref,r.status,r.amount,r.fee,r.total,r.sender,r.receiver,r.sending_agency,r.paying_agency,r.payment_method,r.payment_reference,r.created_at,r.paid_at].map(escape).join(';'))
   ].join('\n');
   res.setHeader('content-type', 'text/csv; charset=utf-8');
   res.setHeader('content-disposition', `attachment; filename="transferts-${from.slice(0,10)}_${to.slice(0,10)}.csv"`);

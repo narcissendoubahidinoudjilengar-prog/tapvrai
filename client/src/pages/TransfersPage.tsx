@@ -3,7 +3,7 @@ import { api, formatDate, formatXaf } from '../api';
 import { useAuth } from '../AuthContext';
 import { StatusBadge } from './Dashboard';
 
-const emptyForm = { senderClientId: '', receiverClientId: '', amount: '', sendingAgencyId: '', payingAgencyId: '' };
+const emptyForm = { senderClientId: '', receiverClientId: '', amount: '', sendingAgencyId: '', payingAgencyId: '', paymentMethod: 'AGENCY_CASH', paymentReference: '' };
 
 export default function TransfersPage() {
   const { user } = useAuth();
@@ -161,6 +161,18 @@ export default function TransfersPage() {
             <option value="">Sélectionner</option>
             {agencies.map((a) => <option key={a.id} value={a.id}>{a.name} — {a.city}</option>)}
           </select>
+          <label>Moyen de paiement / retrait</label>
+          <select value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value, paymentReference: '' })}>
+            <option value="AGENCY_CASH">Espèces en agence</option>
+            <option value="AIRTEL_MONEY">Airtel Money</option>
+            <option value="MOOV_MONEY">Moov Money</option>
+            <option value="BANK_CARD">Carte bancaire</option>
+          </select>
+          {form.paymentMethod !== 'AGENCY_CASH' && <>
+            <label>{form.paymentMethod === 'BANK_CARD' ? 'Numéro de carte bancaire' : 'Numéro Mobile Money'}</label>
+            <input value={form.paymentReference} onChange={(e) => setForm({ ...form, paymentReference: e.target.value })} placeholder={form.paymentMethod === 'BANK_CARD' ? '4242 4242 4242 4242' : '+235...'} required />
+            {form.paymentMethod === 'BANK_CARD' && <div className="notice">Par sécurité, seuls les 4 derniers chiffres de la carte sont conservés.</div>}
+          </>}
           <div className="modal-actions"><button type="button" className="secondary" onClick={() => setShowCreate(false)}>Annuler</button><button disabled={busy}>Créer</button></div>
         </form>
       </div>}
@@ -173,6 +185,7 @@ export default function TransfersPage() {
             <div><span>Montant</span><strong>{formatXaf(selected.amount)}</strong></div>
             <div><span>Frais</span><strong>{formatXaf(selected.fee)}</strong></div>
             <div><span>Total</span><strong>{formatXaf(selected.total)}</strong></div>
+            <div><span>Paiement</span><strong>{selected.paymentMethod === 'AIRTEL_MONEY' ? 'Airtel Money' : selected.paymentMethod === 'MOOV_MONEY' ? 'Moov Money' : selected.paymentMethod === 'BANK_CARD' ? 'Carte bancaire' : 'Espèces agence'}{selected.paymentReference ? ` — ${selected.paymentReference}` : ''}</strong></div>
             <div><span>Expéditeur</span><strong>{selected.senderClient?.fullName}</strong></div>
             <div><span>Bénéficiaire</span><strong>{selected.receiverClient?.fullName} — {selected.receiverClient?.phone}</strong></div>
             <div><span>Envoi</span><strong>{selected.sendingAgency?.name}</strong></div>

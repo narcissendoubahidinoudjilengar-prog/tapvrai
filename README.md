@@ -5,9 +5,13 @@ Application web full-stack pour les transferts nationaux en francs CFA (XAF), d�
 ## Fonctionnalités implémentées
 
 - Création de compte et connexion/récupération par **code OTP envoyé sur téléphone ou email**.
+- Inscription client réservée aux **personnes majeures (18 ans et plus)** avec date de naissance et acceptation des règles/confidentialité.
+- Page d’accueil publique avec visuel bancaire, message de bienvenue, règles d’utilisation et confidentialité.
+- Espaces dédiés par rôle : client, agent, responsable agence, responsable provincial, administrateur.
 - Rôles : `ADMIN`, `PROVINCE_MANAGER`, `AGENCY_MANAGER`, `AGENT`, `CUSTOMER`.
 - Clients et KYC : fiches, recherche, vérification/rejet, niveau de risque, dépôt de justificatifs.
 - Transferts : frais calculés, référence unique, code de retrait à usage unique, expiration, tentative plafonnée, historique.
+- Moyens de paiement/traçabilité : espèces en agence, Airtel Money, Moov Money et carte bancaire (numéro carte masqué, seuls les 4 derniers chiffres sont conservés).
 - Paiement sécurisé : contrôle d’identité du bénéficiaire, caisse de l’agence de paiement, protection contre le double paiement.
 - Annulation/remboursement tracé pour les transferts disponibles.
 - Agences : création, province, responsable, suspension, seuil d’alerte liquidité.

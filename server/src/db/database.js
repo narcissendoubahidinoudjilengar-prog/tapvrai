@@ -230,7 +230,20 @@ export function initDb() {
     CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs(actor_user_id, created_at);
   `);
 
+  ensureColumn('users', 'birth_date', 'birth_date TEXT');
+  ensureColumn('users', 'adult_confirmed_at', 'adult_confirmed_at TEXT');
+  ensureColumn('users', 'rules_accepted_at', 'rules_accepted_at TEXT');
+  ensureColumn('transfers', 'payment_method', 'payment_method TEXT');
+  ensureColumn('transfers', 'payment_reference', 'payment_reference TEXT');
+
   seed();
+}
+
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((item) => item.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+  }
 }
 
 function seed() {

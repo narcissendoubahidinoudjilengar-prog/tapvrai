@@ -40,7 +40,7 @@ export default function ReportsPage() {
 
       {tab === 'transfers' && <section className="panel"><div className="table-wrap"><table>
         <thead><tr><th>Référence</th><th>Expéditeur</th><th>Bénéficiaire</th><th>Envoi</th><th>Paiement</th><th>Agent</th><th>Montant</th><th>Frais</th><th>Statut</th><th>Date</th></tr></thead>
-        <tbody>{data.transfers.map((t: any) => <tr key={t.public_ref}><td>{t.public_ref}</td><td>{t.sender}</td><td>{t.receiver}</td><td>{t.sending_agency}</td><td>{t.paying_agency}</td><td>{t.agent}</td><td>{formatXaf(t.amount)}</td><td>{formatXaf(t.fee)}</td><td><StatusBadge status={t.status} /></td><td>{formatDate(t.created_at)}</td></tr>)}</tbody>
+        <tbody>{data.transfers.map((t: any) => <tr key={t.public_ref}><td>{t.public_ref}</td><td>{t.sender}</td><td>{t.receiver}</td><td>{t.sending_agency}</td><td>{t.paying_agency}<br /><small>{t.payment_method === 'AIRTEL_MONEY' ? 'Airtel Money' : t.payment_method === 'MOOV_MONEY' ? 'Moov Money' : t.payment_method === 'BANK_CARD' ? 'Carte bancaire' : 'Espèces'} {t.payment_reference || ''}</small></td><td>{t.agent}</td><td>{formatXaf(t.amount)}</td><td>{formatXaf(t.fee)}</td><td><StatusBadge status={t.status} /></td><td>{formatDate(t.created_at)}</td></tr>)}</tbody>
       </table></div></section>}
 
       {tab === 'cash' && <div className="grid-2">

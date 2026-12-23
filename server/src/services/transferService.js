@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { db, getSetting, audit, notifyUser } from '../db/database.js';
-import { generateWithdrawalCode, hashOtp } from '../utils/otp.js';
+import { generateWithdrawalCode, hashOtp, normalizeIdentifier } from '../utils/otp.js';
 import { canAccessAgency, isStaff, transferScopeSql } from '../utils/scopes.js';
 
 const now = () => new Date().toISOString();
@@ -34,6 +34,22 @@ function calculateFee(amount) {
   return Math.min(maxFee, Math.max(minFee, fee));
 }
 
+function normalizePayment({ paymentMethod = 'AGENCY_CASH', paymentReference = '' }) {
+  const method = String(paymentMethod || 'AGENCY_CASH').toUpperCase();
+  const allowed = ['AGENCY_CASH', 'AIRTEL_MONEY', 'MOOV_MONEY', 'BANK_CARD'];
+  if (!allowed.includes(method)) throw Object.assign(new Error('Moyen de paiement invalide.'), { status: 400 });
+  const reference = String(paymentReference || '').trim();
+  if (method === 'AGENCY_CASH') return { paymentMethod: method, paymentReference: null };
+  if (method === 'BANK_CARD') {
+    const digits = reference.replace(/\D/g, '');
+    if (digits.length < 12 || digits.length > 19) throw Object.assign(new Error('Numéro de carte invalide.'), { status: 400 });
+    return { paymentMethod: method, paymentReference: `**** **** **** ${digits.slice(-4)}` };
+  }
+  const phone = normalizeIdentifier(reference);
+  if (!phone.startsWith('+') || phone.length < 10) throw Object.assign(new Error('Numéro Mobile Money invalide.'), { status: 400 });
+  return { paymentMethod: method, paymentReference: phone };
+}
+
 function serializeTransfer(row) {
   if (!row) return null;
   return {
@@ -45,6 +61,8 @@ function serializeTransfer(row) {
     fee: row.fee,
     total: row.total,
     currency: row.currency,
+    paymentMethod: row.payment_method || 'AGENCY_CASH',
+    paymentReference: row.payment_reference || null,
     sendingAgency: row.sending_agency_id ? { id: row.sending_agency_id, code: row.sending_code, name: row.sending_name, city: row.sending_city } : null,
     payingAgency: row.paying_agency_id ? { id: row.paying_agency_id, code: row.paying_code, name: row.paying_name, city: row.paying_city } : null,
     status: row.status,
@@ -115,7 +133,7 @@ export function addCashMovement({ registerId, agencyId, transferId = null, type,
   return Number(result.lastInsertRowid);
 }
 
-export function createTransfer({ senderClientId, receiverClientId, amount, sendingAgencyId, payingAgencyId, idempotencyKey = null }, user) {
+export function createTransfer({ senderClientId, receiverClientId, amount, sendingAgencyId, payingAgencyId, idempotencyKey = null, paymentMethod, paymentReference }, user) {
   if (!isStaff(user)) throw Object.assign(new Error('Permission insuffisante.'), { status: 403 });
   const existing = idempotencyKey ? db.prepare('SELECT * FROM transfers WHERE idempotency_key = ?').get(idempotencyKey) : null;
   if (existing) {
@@ -142,6 +160,7 @@ export function createTransfer({ senderClientId, receiverClientId, amount, sendi
 
   const fee = calculateFee(numericAmount);
   const total = numericAmount + fee;
+  const payment = normalizePayment({ paymentMethod, paymentReference });
   const sendingRegister = getOpenRegister(sendingAgencyId);
   if (!sendingRegister) throw Object.assign(new Error('La caisse de l’agence d’envoi n’est pas ouverte.'), { status: 400 });
   if (registerBalance(sendingRegister.id) < total) throw Object.assign(new Error('Solde insuffisant dans la caisse d’envoi.'), { status: 400 });
@@ -157,10 +176,11 @@ export function createTransfer({ senderClientId, receiverClientId, amount, sendi
   try {
     let inserted;
     try {
-      inserted = db.prepare(`INSERT INTO transfers(public_ref,idempotency_key,sender_client_id,receiver_client_id,amount,fee,total,currency,sending_agency_id,paying_agency_id,initiated_by_user_id,status,withdrawal_code_hash,withdrawal_code_attempts,code_expires_at,expires_at,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,'XAF',?,?,?,?,?,0,?,?,?,?)`).run(
+      inserted = db.prepare(`INSERT INTO transfers(public_ref,idempotency_key,sender_client_id,receiver_client_id,amount,fee,total,currency,sending_agency_id,paying_agency_id,initiated_by_user_id,status,withdrawal_code_hash,withdrawal_code_attempts,code_expires_at,expires_at,payment_method,payment_reference,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,'XAF',?,?,?,?,?,0,?,?,?,?,?,?)`).run(
         ref, idempotencyKey, senderClientId, receiverClientId, numericAmount, fee, total,
-        sendingAgencyId, payingAgencyId, user.id, 'AVAILABLE', hashOtp(withdrawalCode), codeExpiresAt, expiresAt, timestamp, timestamp
+        sendingAgencyId, payingAgencyId, user.id, 'AVAILABLE', hashOtp(withdrawalCode), codeExpiresAt, expiresAt,
+        payment.paymentMethod, payment.paymentReference, timestamp, timestamp
       );
     } catch (error) {
       if (error.code === 'SQLITE_CONSTRAINT_UNIQUE' && idempotencyKey) {
@@ -176,9 +196,9 @@ export function createTransfer({ senderClientId, receiverClientId, amount, sendi
       amount: total, reason: `Encaissement transfert ${ref}`, reference: ref, actorUserId: user.id, idempotencyKey: idempotencyKey ? `${idempotencyKey}:cash-in` : null
     });
     insertAccounting(transferId, movementId, 'TRANSFER_COLLECTION', `AGENCE_${sendingAgencyId}_CAISSE`, 'TRANSFERTS_A_REGLEMENTER', total);
-    insertEvent(transferId, 'TRANSFER_CREATED', null, 'AVAILABLE', user.id, { amount: numericAmount, fee, total });
+    insertEvent(transferId, 'TRANSFER_CREATED', null, 'AVAILABLE', user.id, { amount: numericAmount, fee, total, paymentMethod: payment.paymentMethod });
     db.exec('COMMIT');
-    audit({ actorUserId: user.id, action: 'TRANSFER_CREATED', entityType: 'TRANSFER', entityId: transferId, details: { publicRef: ref, amount: numericAmount, fee, total }, ip: null });
+    audit({ actorUserId: user.id, action: 'TRANSFER_CREATED', entityType: 'TRANSFER', entityId: transferId, details: { publicRef: ref, amount: numericAmount, fee, total, paymentMethod: payment.paymentMethod }, ip: null });
     const transfer = getTransfer(ref, user);
     return { transfer, duplicate: false, withdrawalCode };
   } catch (error) {

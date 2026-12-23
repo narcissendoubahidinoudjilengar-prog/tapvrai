@@ -5,6 +5,16 @@ import { requireAuth, requireRoles } from '../middleware/auth.js';
 import { normalizeIdentifier, channelForIdentifier } from '../utils/otp.js';
 import { agencyScopeSql } from '../utils/scopes.js';
 
+function ageFromBirthDate(birthDate) {
+  const birth = new Date(`${birthDate}T00:00:00.000Z`);
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - birth.getUTCFullYear();
+  const monthDelta = now.getUTCMonth() - birth.getUTCMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getUTCDate() < birth.getUTCDate())) age -= 1;
+  return age;
+}
+
 const router = Router();
 router.use(requireAuth);
 
@@ -14,7 +24,9 @@ const userSchema = z.object({
   role: z.enum(['ADMIN', 'PROVINCE_MANAGER', 'AGENCY_MANAGER', 'AGENT', 'CUSTOMER']),
   agencyId: z.number().int().positive().nullable().optional(),
   provinceId: z.number().int().positive().nullable().optional(),
-  status: z.enum(['ACTIVE', 'SUSPENDED']).optional()
+  status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  adultConfirmed: z.literal(true)
 });
 
 const patchUserSchema = userSchema.partial().omit({ identifier: true });
@@ -60,13 +72,15 @@ router.post('/users', requireRoles('ADMIN', 'PROVINCE_MANAGER'), (req, res) => {
       return res.status(403).json({ error: 'Vous ne pouvez créer un utilisateur que dans votre province.' });
     }
     if (['AGENCY_MANAGER', 'AGENT'].includes(data.role) && !data.agencyId) return res.status(400).json({ error: 'Une agence est requise pour ce rôle.' });
+    const age = ageFromBirthDate(data.birthDate);
+    if (age === null || age < 18) return res.status(400).json({ error: 'L’utilisateur doit avoir au moins 18 ans.' });
     const identifier = normalizeIdentifier(data.identifier);
     const channel = channelForIdentifier(identifier);
     const timestamp = new Date().toISOString();
-    const result = db.prepare(`INSERT INTO users(full_name,identifier,email,phone,role,agency_id,province_id,status,kyc_status,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?, 'VERIFIED',?,?)`).run(
+    const result = db.prepare(`INSERT INTO users(full_name,identifier,email,phone,role,agency_id,province_id,status,kyc_status,birth_date,adult_confirmed_at,rules_accepted_at,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?,?, 'VERIFIED',?,?,?, ?,?)`).run(
       data.fullName, identifier, channel === 'email' ? identifier : null, channel === 'phone' ? identifier : null,
-      data.role, data.agencyId || null, data.provinceId || null, data.status || 'ACTIVE', timestamp, timestamp
+      data.role, data.agencyId || null, data.provinceId || null, data.status || 'ACTIVE', data.birthDate, timestamp, timestamp, timestamp, timestamp
     );
     audit({ actorUserId: req.user.id, action: 'USER_CREATED', entityType: 'USER', entityId: Number(result.lastInsertRowid), details: { role: data.role }, ip: req.ip });
     res.status(201).json({ user: serializeUser(db.prepare(`${userSelect} WHERE u.id = ?`).get(Number(result.lastInsertRowid))) });

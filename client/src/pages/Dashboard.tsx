@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, formatXaf, formatDate } from '../api';
+import { api, formatXaf, formatDate, roleLabels } from '../api';
 import { useAuth } from '../AuthContext';
 
 export default function Dashboard() {
@@ -17,6 +17,15 @@ export default function Dashboard() {
   if (error) return <div className="alert error">{error}</div>;
   if (!data) return <div>Chargement…</div>;
 
+  const roleContent: Record<string, { title: string; text: string; links: { to: string; label: string }[] }> = {
+    ADMIN: { title: 'Espace administration', text: 'Supervision nationale, utilisateurs, agences, paramètres, rapports et audit.', links: [{ to: '/users', label: 'Utilisateurs' }, { to: '/settings', label: 'Paramètres' }, { to: '/audit', label: 'Audit' }] },
+    PROVINCE_MANAGER: { title: 'Espace provincial', text: 'Suivi des agences et transferts de votre province.', links: [{ to: '/agencies', label: 'Agences' }, { to: '/reports', label: 'Rapports' }] },
+    AGENCY_MANAGER: { title: 'Espace responsable agence', text: 'Gestion de votre caisse, liquidité, agents et opérations de l’agence.', links: [{ to: '/cash', label: 'Caisses' }, { to: '/transfers', label: 'Transferts' }, { to: '/users', label: 'Utilisateurs' }] },
+    AGENT: { title: 'Espace agent', text: 'Création de transferts, vérification des retraits et suivi de caisse.', links: [{ to: '/transfers', label: 'Transferts' }, { to: '/clients', label: 'Clients' }, { to: '/cash', label: 'Caisses' }] },
+    CUSTOMER: { title: 'Espace client', text: 'Consultation de vos transferts et de votre fiche client. Les opérations sont réalisées via les agences partenaires.', links: [{ to: '/transfers', label: 'Mes transferts' }, { to: '/clients', label: 'Ma fiche client' }] }
+  };
+  const currentRole = roleContent[user?.role || 'CUSTOMER'];
+
   return (
     <div>
       <div className="page-header"><div><h1>Tableau de bord</h1><p>Vue d’ensemble des transferts et de la liquidité.</p></div></div>
@@ -28,6 +37,14 @@ export default function Dashboard() {
         <div className="card"><span>Payés aujourd’hui</span><strong>{data.totals.todayCount}</strong></div>
         <div className="card"><span>Notifications</span><strong>{data.pendingNotifications}</strong></div>
       </div>
+
+      <section className="panel role-panel">
+        <div>
+          <h2>{currentRole.title}</h2>
+          <p className="muted">{currentRole.text} — Profil : {user ? roleLabels[user.role] : ''}.</p>
+        </div>
+        <div className="role-links">{currentRole.links.map((link) => <Link key={link.to} to={link.to}>{link.label}</Link>)}</div>
+      </section>
 
       <div className="grid-2">
         <section className="panel">

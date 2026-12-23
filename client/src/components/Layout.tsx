@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 
 const allLinks = [
-  { to: '/', label: 'Tableau de bord', roles: ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT','CUSTOMER'] },
+  { to: '/dashboard', label: 'Tableau de bord', roles: ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT','CUSTOMER'] },
   { to: '/transfers', label: 'Transferts', roles: ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT','CUSTOMER'] },
   { to: '/clients', label: 'Clients / KYC', roles: ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT','CUSTOMER'] },
   { to: '/agencies', label: 'Agences', roles: ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT'] },

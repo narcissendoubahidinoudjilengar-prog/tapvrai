@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { api, formatDate, roleLabels } from '../api';
 import { useAuth } from '../AuthContext';
 
-const empty = { fullName: '', identifier: '', role: 'AGENT', agencyId: '', provinceId: '', status: 'ACTIVE' };
+const empty = { fullName: '', identifier: '', role: 'AGENT', agencyId: '', provinceId: '', status: 'ACTIVE', birthDate: '', adultConfirmed: false };
 
 export default function UsersPage() {
   const { user } = useAuth();
@@ -22,8 +22,12 @@ export default function UsersPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!form.birthDate || !form.adultConfirmed) {
+      setMessage({ type: 'error', text: 'Date de naissance et confirmation du caractère majeur sont obligatoires.' });
+      return;
+    }
     try {
-      await api('/admin/users', { method: 'POST', body: JSON.stringify({ ...form, agencyId: form.agencyId ? Number(form.agencyId) : null, provinceId: form.provinceId ? Number(form.provinceId) : null }) });
+      await api('/admin/users', { method: 'POST', body: JSON.stringify({ ...form, agencyId: form.agencyId ? Number(form.agencyId) : null, provinceId: form.provinceId ? Number(form.provinceId) : null, adultConfirmed: true }) });
       setShowForm(false); setForm(empty); setMessage({ type: 'success', text: 'Utilisateur créé. Il pourra se connecter par code OTP.' }); await load();
     } catch (e: any) { setMessage({ type: 'error', text: e.message }); }
   };
@@ -55,6 +59,8 @@ export default function UsersPage() {
           <label>Rôle</label><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT','CUSTOMER'].map((r) => <option key={r} value={r}>{roleLabels[r as keyof typeof roleLabels]}</option>)}</select>
           {['AGENCY_MANAGER','AGENT'].includes(form.role) && <><label>Agence</label><select value={form.agencyId} onChange={(e) => setForm({ ...form, agencyId: e.target.value })} required><option value="">Sélectionner</option>{agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></>}
           <label>Province</label><select value={form.provinceId} onChange={(e) => setForm({ ...form, provinceId: e.target.value })}><option value="">—</option>{provinces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <label>Date de naissance</label><input type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} required />
+          <label className="checkbox-label"><input type="checkbox" checked={form.adultConfirmed} onChange={(e) => setForm({ ...form, adultConfirmed: e.target.checked })} required /><span>Je confirme que cet utilisateur a au moins 18 ans.</span></label>
           <div className="modal-actions"><button type="button" className="secondary" onClick={() => setShowForm(false)}>Annuler</button><button>Créer</button></div>
         </form>
       </div>}

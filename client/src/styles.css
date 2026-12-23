@@ -96,3 +96,26 @@ th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spa
 .notification.read { opacity: .65; }
 .notification p { margin: 4px 0; }
 code { word-break: break-all; }
+
+.checkbox-label { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 600; }
+.checkbox-label input { width: auto; margin-top: 4px; }
+.role-panel { display: flex; justify-content: space-between; gap: 18px; align-items: center; }
+.role-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.role-links a { background: #eef4ff; color: var(--primary); border: 1px solid #c7dbff; border-radius: 999px; padding: 8px 13px; font-weight: 700; }
+
+.landing { min-height: 100vh; background: #f7fbff; }
+.landing-hero { min-height: 78vh; display: grid; place-items: center; padding: 42px 20px; background-image: url('/hero-transfer.svg'); background-size: cover; background-position: center; position: relative; }
+.landing-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.92), rgba(255,255,255,.55)); }
+.landing-card { position: relative; z-index: 1; max-width: 720px; background: rgba(255,255,255,.86); backdrop-filter: blur(10px); border: 1px solid rgba(199,219,255,.8); border-radius: 28px; padding: 38px; box-shadow: 0 24px 70px rgba(15,23,42,.14); }
+.landing-card .brand { font-size: 36px; }
+.eyebrow { color: var(--primary); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; font-size: 13px; margin: 8px 0 0; }
+.landing-card h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.02; margin: 14px 0; }
+.lead { font-size: 19px; color: #344054; line-height: 1.55; }
+.landing-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+.button-link.secondary { background: #ecfdf3; color: var(--success); border: 1px solid #abefc6; }
+.landing-rules { max-width: 1100px; margin: 0 auto; padding: 44px 22px 70px; }
+.landing-rules h2 { font-size: 30px; margin-bottom: 20px; }
+.rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.rule { display: flex; gap: 10px; background: white; border: 1px solid var(--border); border-radius: 14px; padding: 14px; align-items: flex-start; }
+.rule span { color: var(--success); font-weight: 900; }
+@media (max-width: 800px) { .role-panel { align-items: flex-start; flex-direction: column; } .landing-card { padding: 26px; } }

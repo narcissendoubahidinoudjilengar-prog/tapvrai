@@ -76,10 +76,11 @@ test('parcours complet : OTP, transfert, paiement unique et liquidité', async (
     method: 'POST',
     cookie: adminCookie,
     headers: { 'Idempotency-Key': 'integration-transfer-1' },
-    body: { senderClientId: sender.id, receiverClientId: receiver.id, amount: 50000, sendingAgencyId: 1, payingAgencyId: 2 }
+    body: { senderClientId: sender.id, receiverClientId: receiver.id, amount: 50000, sendingAgencyId: 1, payingAgencyId: 2, paymentMethod: 'AIRTEL_MONEY', paymentReference: '+235660000009' }
   });
   assert.equal(created.status, 201);
   assert.equal(created.data.transfer.status, 'AVAILABLE');
+  assert.equal(created.data.transfer.paymentMethod, 'AIRTEL_MONEY');
   assert.match(created.data.withdrawalCode, /^\d{8}$/);
 
   const duplicate = await request('/transfers', {
@@ -121,7 +122,12 @@ test('inscription client par OTP téléphone ou email', async () => {
   const identifier = `client.${Date.now()}@exemple.td`;
   const requested = await request('/auth/request-code', { method: 'POST', body: { identifier, purpose: 'REGISTER' } });
   assert.equal(requested.status, 200);
-  const verified = await request('/auth/verify', { method: 'POST', body: { identifier, purpose: 'REGISTER', code: requested.data.devCode } });
+  const verified = await request('/auth/verify', { method: 'POST', body: { identifier, purpose: 'REGISTER', code: requested.data.devCode, fullName: 'Client Majeur', birthDate: '1995-05-20', acceptedRules: true } });
   assert.equal(verified.status, 200);
   assert.equal(verified.data.user.role, 'CUSTOMER');
+
+  const minor = `mineur.${Date.now()}@exemple.td`;
+  const minorRequest = await request('/auth/request-code', { method: 'POST', body: { identifier: minor, purpose: 'REGISTER' } });
+  const minorVerify = await request('/auth/verify', { method: 'POST', body: { identifier: minor, purpose: 'REGISTER', code: minorRequest.data.devCode, fullName: 'Mineur', birthDate: '2015-01-01', acceptedRules: true } });
+  assert.equal(minorVerify.status, 400);
 });

@@ -15,8 +15,21 @@ const requestSchema = z.object({
 const verifySchema = z.object({
   identifier: z.string().min(3).max(254),
   purpose: z.enum(['REGISTER', 'LOGIN']),
-  code: z.string().regex(/^\d{6}$/)
+  code: z.string().regex(/^\d{6}$/),
+  fullName: z.string().min(2).max(160).optional(),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  acceptedRules: z.boolean().optional()
 });
+
+function ageFromBirthDate(birthDate) {
+  const birth = new Date(`${birthDate}T00:00:00.000Z`);
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - birth.getUTCFullYear();
+  const monthDelta = now.getUTCMonth() - birth.getUTCMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getUTCDate() < birth.getUTCDate())) age -= 1;
+  return age;
+}
 
 function userByIdentifier(identifier) {
   return db.prepare('SELECT * FROM users WHERE identifier = ?').get(identifier);
@@ -47,8 +60,15 @@ router.post('/request-code', async (req, res, next) => {
 
 router.post('/verify', (req, res, next) => {
   try {
-    const { identifier: rawIdentifier, purpose, code } = verifySchema.parse(req.body);
+    const { identifier: rawIdentifier, purpose, code, fullName, birthDate, acceptedRules } = verifySchema.parse(req.body);
     const identifier = normalizeIdentifier(rawIdentifier);
+    if (purpose === 'REGISTER') {
+      if (!fullName || !birthDate || acceptedRules !== true) {
+        return res.status(400).json({ error: 'Nom, date de naissance et acceptation des règles sont obligatoires.' });
+      }
+      const age = ageFromBirthDate(birthDate);
+      if (age === null || age < 18) return res.status(400).json({ error: 'Vous devez avoir au moins 18 ans pour créer un compte.' });
+    }
     const otp = consumeOtp({ identifier, purpose, code });
     if (!otp.ok) {
       const messages = {
@@ -65,12 +85,15 @@ router.post('/verify', (req, res, next) => {
       if (user) return res.status(409).json({ error: 'Un compte existe déjà avec cet identifiant.' });
       const channel = channelForIdentifier(identifier);
       const timestamp = new Date().toISOString();
-      const result = db.prepare(`INSERT INTO users(full_name,identifier,email,phone,role,status,kyc_status,created_at,updated_at)
-        VALUES (?,?,?,?, 'CUSTOMER','ACTIVE','UNVERIFIED',?,?)`).run(
-        identifier.includes('@') ? identifier.split('@')[0] : identifier,
+      const result = db.prepare(`INSERT INTO users(full_name,identifier,email,phone,role,status,kyc_status,birth_date,adult_confirmed_at,rules_accepted_at,created_at,updated_at)
+        VALUES (?,?,?,?, 'CUSTOMER','ACTIVE','UNVERIFIED',?,?,?, ?,?)`).run(
+        fullName.trim(),
         identifier,
         channel === 'email' ? identifier : null,
         channel === 'phone' ? identifier : null,
+        birthDate,
+        timestamp,
+        timestamp,
         timestamp,
         timestamp
       );
