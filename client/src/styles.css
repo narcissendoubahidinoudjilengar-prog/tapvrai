@@ -44,12 +44,12 @@ label { display: block; font-size: 13px; font-weight: 650; margin: 12px 0 6px; c
 .sidebar nav a { color: #dbe7f7; padding: 11px 12px; border-radius: 10px; }
 .sidebar nav a.active, .sidebar nav a:hover { background: rgba(255,255,255,.12); color: white; }
 .main { min-width: 0; }
-.topbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 24px; background: white; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
 .topbar-actions { display: flex; align-items: center; gap: 14px; }
 .badge-link { font-weight: 700; }
 .badge { background: var(--danger); color: white; border-radius: 999px; padding: 2px 7px; font-size: 12px; }
 .content { padding: 24px; max-width: 1500px; margin: 0 auto; }
-.page-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 .page-header h1 { margin: 0; font-size: 28px; }
 .page-header p { margin: 4px 0 0; color: var(--muted); }
 .button-link { display: inline-flex; align-items: center; background: var(--primary); color: white; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
@@ -63,7 +63,16 @@ label { display: block; font-size: 13px; font-weight: 650; margin: 12px 0 6px; c
 .danger-text { color: var(--danger); font-weight: 700; }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } .grid-2 { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .sidebar { padding: 12px; }
+  .sidebar .brand { margin-bottom: 10px; font-size: 22px; }
+  .sidebar nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .sidebar nav a { white-space: nowrap; padding: 8px 11px; font-size: 14px; }
+}
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(16,24,40,.05); }
 .panel h2 { margin-top: 0; font-size: 18px; }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
@@ -118,4 +127,32 @@ code { word-break: break-all; }
 .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
 .rule { display: flex; gap: 10px; background: white; border: 1px solid var(--border); border-radius: 14px; padding: 14px; align-items: flex-start; }
 .rule span { color: var(--success); font-weight: 900; }
-@media (max-width: 800px) { .role-panel { align-items: flex-start; flex-direction: column; } .landing-card { padding: 26px; } }
+@media (max-width: 800px) {
+  .role-panel { align-items: flex-start; flex-direction: column; }
+  .landing-card { padding: 26px; }
+  .auth-card, .modal { padding: 22px; }
+  .modal-backdrop { padding: 10px; align-items: end; }
+  .modal { max-height: 94vh; border-radius: 18px 18px 0 0; }
+  .form-grid, .detail-grid { grid-template-columns: 1fr; }
+  .form-grid button { width: 100%; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card { padding: 14px; }
+  .card strong { font-size: 20px; }
+  .filters { grid-template-columns: 1fr; }
+  .content { padding: 14px; }
+  .page-header h1 { font-size: 24px; }
+  .table-wrap { border: 1px solid var(--border); border-radius: 12px; }
+  .notification { align-items: flex-start; flex-direction: column; }
+  .landing-hero { min-height: 72vh; padding: 26px 14px; }
+  .landing-rules { padding: 30px 14px 50px; }
+  .rules-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .cards { grid-template-columns: 1fr; }
+  .topbar-actions { width: 100%; justify-content: space-between; }
+  .badge-link { font-size: 13px; }
+  button, .button-link { width: 100%; }
+  .modal-actions button, .row-actions button { width: auto; }
+  .tabs { flex-direction: column; }
+  .landing-actions .button-link { width: 100%; text-align: center; }
+}
