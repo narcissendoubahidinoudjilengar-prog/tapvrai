@@ -16,7 +16,7 @@ function deliverOtp({ channel, identifier, code, purpose }) {
       return { provider: 'webhook', delivered: true };
     });
   }
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' || process.env.OTP_DEV_FALLBACK === 'true') {
     console.log(`[OTP ${purpose}] ${channel} ${maskIdentifier(identifier, channel)} : ${code}`);
     return Promise.resolve({ provider: 'console', delivered: true });
   }
