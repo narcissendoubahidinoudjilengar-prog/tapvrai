@@ -248,7 +248,7 @@ function ensureColumn(table, column, definition) {
 
 function seed() {
   const provinces = [
-    ['N\'Djaména', 'NDJ'], ['Batha', 'BTH'], ['Borkou', 'BOR'], ['Chari-Baguirmi', 'CBG'],
+    ['N\'Djaména', 'NDJ'], ['Barh El Gazel', 'BEG'], ['Batha', 'BTH'], ['Borkou', 'BOR'], ['Chari-Baguirmi', 'CBG'],
     ['Ennedi-Est', 'EES'], ['Ennedi-Ouest', 'EEO'], ['Guéra', 'GUE'], ['Hadjer-Lamis', 'HJL'],
     ['Kanem', 'KAN'], ['Lac', 'LAC'], ['Logone-Occidental', 'LOG'], ['Logone-Oriental', 'LOGE'],
     ['Mandoul', 'MAN'], ['Mayo-Dallah', 'MAYD'], ['Mayo-Kebbi-Est', 'MKE'], ['Mayo-Kebbi-Ouest', 'MKO'],
@@ -289,6 +289,33 @@ function seed() {
   insertAgency.run('AG-NDJ-06', 'Sonex', ndj, 'N\'Djaména', 'Quartier Wadata', '+235 66 20 30 47', 'sonex@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
   insertAgency.run('AG-NDJ-07', 'Lonoudji', ndj, 'N\'Djaména', 'Quartier Moursal', '+235 66 20 30 48', 'lonoudji@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
   insertAgency.run('AG-NDJ-08', 'La Vérité', ndj, 'N\'Djaména', 'Quartier Ambassat', '+235 66 20 30 49', 'laverite@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  const pid = (name) => provinceId(name);
+  const chefLieus = [
+    ['AG-MOU-02', 'Agence Kélo', 'Logone-Occidental', 'Kélo', 'Centre-ville'],
+    ['AG-LOG-01', 'Agence Doba', 'Logone-Oriental', 'Doba', 'Quartier Doba'],
+    ['AG-BTH-01', 'Agence Ati', 'Batha', 'Ati', 'Centre-ville'],
+    ['AG-BOR-01', 'Agence Faya-Largeau', 'Borkou', 'Faya-Largeau', 'Centre-ville'],
+    ['AG-CBG-01', 'Agence Massenya', 'Chari-Baguirmi', 'Massenya', 'Centre-ville'],
+    ['AG-EES-01', 'Agence Amdjarass', 'Ennedi-Est', 'Amdjarass', 'Centre-ville'],
+    ['AG-EEO-01', 'Agence Fada', 'Ennedi-Ouest', 'Fada', 'Centre-ville'],
+    ['AG-GUE-01', 'Agence Mongo', 'Guéra', 'Mongo', 'Centre-ville'],
+    ['AG-HJL-01', 'Agence Massakory', 'Hadjer-Lamis', 'Massakory', 'Centre-ville'],
+    ['AG-KAN-01', 'Agence Mao', 'Kanem', 'Mao', 'Centre-ville'],
+    ['AG-LAC-01', 'Agence Bol', 'Lac', 'Bol', 'Centre-ville'],
+    ['AG-MAN-01', 'Agence Koumra', 'Mandoul', 'Koumra', 'Centre-ville'],
+    ['AG-MKE-01', 'Agence Bongor', 'Mayo-Kebbi-Est', 'Bongor', 'Centre-ville'],
+    ['AG-MKO-01', 'Agence Pala', 'Mayo-Kebbi-Ouest', 'Pala', 'Centre-ville'],
+    ['AG-MOC-01', 'Agence Sarh', 'Moyen-Chari', 'Sarh', 'Centre-ville'],
+    ['AG-SAL-01', 'Agence Am Timan', 'Salamat', 'Am Timan', 'Centre-ville'],
+    ['AG-SIL-01', 'Agence Goz Beïda', 'Sila', 'Goz Beïda', 'Centre-ville'],
+    ['AG-TAN-01', 'Agence Laï', 'Tandjilé', 'Laï', 'Centre-ville'],
+    ['AG-TIB-01', 'Agence Bardaï', 'Tibesti', 'Bardaï', 'Centre-ville'],
+    ['AG-WAF-01', 'Agence Biltine', 'Wadi-Fira', 'Biltine', 'Centre-ville'],
+    ['AG-BEG-01', 'Agence Moussoro', 'Barh El Gazel', 'Moussoro', 'Centre-ville']
+  ];
+  chefLieus.forEach(([code, name, provinceName, city, address], index) => {
+    insertAgency.run(code, name, pid(provinceName), city, address, `+235 66 30 ${String(10 + index).padStart(2, '0')} 00`, `${city.toLowerCase().replace(/[^a-z]/g, '')}@transfert.td`, 'ACTIVE', 500000, timestamp, timestamp);
+  });
 
   const insertUser = db.prepare(`INSERT OR IGNORE INTO users(full_name,identifier,email,phone,role,agency_id,province_id,status,kyc_status,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
@@ -312,7 +339,8 @@ function seed() {
   const hasOpenRegister = db.prepare(`SELECT COUNT(*) AS count FROM cash_registers WHERE agency_id = ? AND status = 'OPEN'`);
   const insertRegister = db.prepare(`INSERT INTO cash_registers(agency_id,business_date,status,opening_balance,opened_by_user_id,opened_at,created_at)
     VALUES (?,?,?,?,?,?,?)`);
-  for (const agencyCode of ['AG-NDJ-01', 'AG-MOU-01', 'AG-ABE-01', 'AG-NDJ-02', 'AG-NDJ-03', 'AG-NDJ-04', 'AG-NDJ-05', 'AG-NDJ-06', 'AG-NDJ-07', 'AG-NDJ-08']) {
+  const allAgencies = db.prepare(`SELECT code FROM agencies WHERE status = 'ACTIVE'`).all();
+  for (const { code: agencyCode } of allAgencies) {
     const agencyRow = db.prepare('SELECT id FROM agencies WHERE code = ?').get(agencyCode);
     if (agencyRow && !hasOpenRegister.get(agencyRow.id).count) {
       insertRegister.run(agencyRow.id, businessDate, 'OPEN', 10000000, adminId, timestamp, timestamp);
