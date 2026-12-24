@@ -282,6 +282,13 @@ function seed() {
   insertAgency.run('AG-NDJ-01', 'Agence centrale N\'Djaména', ndj, 'N\'Djaména', 'Avenue Charles de Gaulle', '+235 66 20 30 40', 'ndj@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
   insertAgency.run('AG-MOU-01', 'Agence Moundou', log, 'Moundou', 'Quartier Dembé', '+235 66 20 30 41', 'moundou@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
   insertAgency.run('AG-ABE-01', 'Agence Abéché', oua, 'Abéché', 'Centre-ville', '+235 66 20 30 42', 'abeche@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-02', 'Express Kingui', ndj, 'N\'Djaména', 'Quartier Kingui', '+235 66 20 30 43', 'kingui@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-03', 'STTL', ndj, 'N\'Djaména', 'Quartier Kamadjar', '+235 66 20 30 44', 'sttl@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-04', 'Abou Salam', ndj, 'N\'Djaména', 'Quartier Ardep', '+235 66 20 30 45', 'abousalam@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-05', 'Abou Hamama', ndj, 'N\'Djaména', 'Quartier Goudi', '+235 66 20 30 46', 'abouhamama@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-06', 'Sonex', ndj, 'N\'Djaména', 'Quartier Wadata', '+235 66 20 30 47', 'sonex@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-07', 'Lonoudji', ndj, 'N\'Djaména', 'Quartier Moursal', '+235 66 20 30 48', 'lonoudji@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
+  insertAgency.run('AG-NDJ-08', 'La Vérité', ndj, 'N\'Djaména', 'Quartier Ambassat', '+235 66 20 30 49', 'laverite@transfert.td', 'ACTIVE', 500000, timestamp, timestamp);
 
   const insertUser = db.prepare(`INSERT OR IGNORE INTO users(full_name,identifier,email,phone,role,agency_id,province_id,status,kyc_status,created_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
@@ -305,7 +312,7 @@ function seed() {
   const hasOpenRegister = db.prepare(`SELECT COUNT(*) AS count FROM cash_registers WHERE agency_id = ? AND status = 'OPEN'`);
   const insertRegister = db.prepare(`INSERT INTO cash_registers(agency_id,business_date,status,opening_balance,opened_by_user_id,opened_at,created_at)
     VALUES (?,?,?,?,?,?,?)`);
-  for (const agencyCode of ['AG-NDJ-01', 'AG-MOU-01', 'AG-ABE-01']) {
+  for (const agencyCode of ['AG-NDJ-01', 'AG-MOU-01', 'AG-ABE-01', 'AG-NDJ-02', 'AG-NDJ-03', 'AG-NDJ-04', 'AG-NDJ-05', 'AG-NDJ-06', 'AG-NDJ-07', 'AG-NDJ-08']) {
     const agencyRow = db.prepare('SELECT id FROM agencies WHERE code = ?').get(agencyCode);
     if (agencyRow && !hasOpenRegister.get(agencyRow.id).count) {
       insertRegister.run(agencyRow.id, businessDate, 'OPEN', 10000000, adminId, timestamp, timestamp);
