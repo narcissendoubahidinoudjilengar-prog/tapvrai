@@ -116,6 +116,7 @@ router.post('/verify', (req, res, next) => {
           }
         }
       }
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
       audit({ actorUserId: user.id, action: 'USER_REGISTERED', entityType: 'USER', entityId: user.id, ip: req.ip });
     } else {
       if (!user || user.status !== 'ACTIVE') return res.status(403).json({ error: 'Compte introuvable ou suspendu.' });
