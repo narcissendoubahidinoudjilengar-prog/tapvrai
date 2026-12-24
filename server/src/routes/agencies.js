@@ -45,7 +45,7 @@ router.get('/provinces', (_req, res) => {
 
 router.get('/', (req, res) => {
   const allActive = req.query.all === 'true' && isStaff(req.user);
-  const scope = allActive ? { sql: "a.status = 'ACTIVE'", params: [] } : agencyScopeSql(req.user, 'a');
+  const scope = (allActive || !isStaff(req.user)) ? { sql: "a.status = 'ACTIVE'", params: [] } : agencyScopeSql(req.user, 'a');
   const search = String(req.query.search || '').trim();
   let where = scope.sql;
   const params = [...scope.params];

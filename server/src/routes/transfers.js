@@ -9,8 +9,10 @@ const router = Router();
 router.use(requireAuth);
 
 const createSchema = z.object({
-  senderClientId: z.number().int().positive(),
-  receiverClientId: z.number().int().positive(),
+  senderClientId: z.number().int().positive().optional(),
+  receiverClientId: z.number().int().positive().optional(),
+  receiverName: z.string().max(160).optional().or(z.literal('')),
+  receiverPhone: z.string().max(30).optional().or(z.literal('')),
   amount: z.number().int().positive(),
   sendingAgencyId: z.number().int().positive(),
   payingAgencyId: z.number().int().positive(),
@@ -57,7 +59,7 @@ router.get('/:ref', (req, res) => {
   res.json({ transfer });
 });
 
-router.post('/', requireRoles('ADMIN', 'PROVINCE_MANAGER', 'AGENCY_MANAGER', 'AGENT'), (req, res, next) => {
+router.post('/', (req, res, next) => {
   try {
     const data = createSchema.parse(req.body);
     const idempotencyKey = req.get('idempotency-key') || req.body?.idempotencyKey || null;

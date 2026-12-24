@@ -133,24 +133,53 @@ export function addCashMovement({ registerId, agencyId, transferId = null, type,
   return Number(result.lastInsertRowid);
 }
 
-export function createTransfer({ senderClientId, receiverClientId, amount, sendingAgencyId, payingAgencyId, idempotencyKey = null, paymentMethod, paymentReference }, user) {
-  if (!isStaff(user)) throw Object.assign(new Error('Permission insuffisante.'), { status: 403 });
+function clientForUser(user) {
+  if (user.client_id) {
+    const linked = db.prepare('SELECT * FROM clients WHERE id = ?').get(user.client_id);
+    if (linked) return linked;
+  }
+  return db.prepare('SELECT * FROM clients WHERE phone = ? OR email = ?').get(user.phone || '', user.email || '');
+}
+
+export function createTransfer({ senderClientId, receiverClientId, receiverName, receiverPhone, amount, sendingAgencyId, payingAgencyId, idempotencyKey = null, paymentMethod, paymentReference }, user) {
+  const customer = !isStaff(user);
   const existing = idempotencyKey ? db.prepare('SELECT * FROM transfers WHERE idempotency_key = ?').get(idempotencyKey) : null;
   if (existing) {
     const transfer = getTransfer(existing.public_ref, user);
     return { transfer, duplicate: true, withdrawalCode: null };
   }
 
-  const sender = db.prepare('SELECT * FROM clients WHERE id = ?').get(senderClientId);
-  const receiver = db.prepare('SELECT * FROM clients WHERE id = ?').get(receiverClientId);
+  let sender;
+  let receiver;
+  if (customer) {
+    sender = clientForUser(user);
+    if (!sender) throw Object.assign(new Error('Profil client introuvable. Contactez une agence.'), { status: 400 });
+    const beneficiaryPhone = String(receiverPhone || '').trim();
+    if (!beneficiaryPhone.startsWith('+') || beneficiaryPhone.length < 10) {
+      throw Object.assign(new Error('Numéro du bénéficiaire invalide (format international requis, ex. +235...).'), { status: 400 });
+    }
+    receiver = db.prepare('SELECT * FROM clients WHERE phone = ?').get(beneficiaryPhone);
+    if (!receiver) {
+      const beneficiaryName = String(receiverName || '').trim() || 'Bénéficiaire';
+      const timestamp = now();
+      const inserted = db.prepare(`INSERT INTO clients(full_name,phone,kyc_status,risk_level,status,created_by_user_id,created_at,updated_at)
+        VALUES (?,?, 'UNVERIFIED','LOW','ACTIVE',?,?,?)`).run(beneficiaryName, beneficiaryPhone, user.id, timestamp, timestamp);
+      receiver = db.prepare('SELECT * FROM clients WHERE id = ?').get(Number(inserted.lastInsertRowid));
+    }
+    senderClientId = sender.id;
+    receiverClientId = receiver.id;
+  } else {
+    sender = db.prepare('SELECT * FROM clients WHERE id = ?').get(senderClientId);
+    receiver = db.prepare('SELECT * FROM clients WHERE id = ?').get(receiverClientId);
+  }
   const sendingAgency = db.prepare('SELECT * FROM agencies WHERE id = ?').get(sendingAgencyId);
   const payingAgency = db.prepare('SELECT * FROM agencies WHERE id = ?').get(payingAgencyId);
   if (!sender || !receiver || !sendingAgency || !payingAgency) throw Object.assign(new Error('Données introuvables.'), { status: 404 });
   if (sender.id === receiver.id) throw Object.assign(new Error('Expéditeur et bénéficiaire doivent être différents.'), { status: 400 });
   if (sender.status !== 'ACTIVE' || receiver.status !== 'ACTIVE') throw Object.assign(new Error('Un client est suspendu.'), { status: 400 });
-  if (sender.kyc_status !== 'VERIFIED' || receiver.kyc_status !== 'VERIFIED') throw Object.assign(new Error('Les clients doivent être vérifiés KYC.'), { status: 400 });
+  if (sender.kyc_status === 'REJECTED' || receiver.kyc_status === 'REJECTED') throw Object.assign(new Error('Un client a été rejeté lors de la vérification KYC.'), { status: 400 });
   if (sendingAgency.status !== 'ACTIVE' || payingAgency.status !== 'ACTIVE') throw Object.assign(new Error('Une agence est suspendue.'), { status: 400 });
-  if (!canAccessAgency(user, sendingAgencyId)) throw Object.assign(new Error('Agence d’envoi hors de votre périmètre.'), { status: 403 });
+  if (!customer && !canAccessAgency(user, sendingAgencyId)) throw Object.assign(new Error('Agence d’envoi hors de votre périmètre.'), { status: 403 });
 
   const numericAmount = Number(amount);
   const maxAmount = Number(getSetting('max_transfer_amount', '5000000'));
@@ -235,7 +264,7 @@ export function payTransfer({ publicRef, withdrawalCode, receiverClientId }, use
   }
 
   const receiver = db.prepare('SELECT * FROM clients WHERE id = ?').get(row.receiver_client_id);
-  if (!receiver || receiver.status !== 'ACTIVE' || receiver.kyc_status !== 'VERIFIED') {
+  if (!receiver || receiver.status !== 'ACTIVE' || receiver.kyc_status === 'REJECTED') {
     throw Object.assign(new Error('Bénéficiaire non vérifié ou suspendu.'), { status: 400 });
   }
 

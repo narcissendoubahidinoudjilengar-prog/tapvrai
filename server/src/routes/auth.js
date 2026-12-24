@@ -98,6 +98,24 @@ router.post('/verify', (req, res, next) => {
         timestamp
       );
       user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(result.lastInsertRowid));
+      const clientTimestamp = new Date().toISOString();
+      try {
+        const clientInsert = db.prepare(`INSERT INTO clients(full_name,phone,email,birth_date,kyc_status,risk_level,status,created_by_user_id,created_at,updated_at)
+          VALUES (?,?,?,?, 'UNVERIFIED','LOW','ACTIVE',?,?,?)`).run(
+          fullName.trim(), identifier, channel === 'email' ? identifier : null, birthDate || null,
+          user.id, clientTimestamp, clientTimestamp
+        );
+        db.prepare('UPDATE users SET client_id = ?, updated_at = ? WHERE id = ?')
+          .run(Number(clientInsert.lastInsertRowid), clientTimestamp, user.id);
+      } catch (clientError) {
+        if (clientError.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+          const existingClient = db.prepare('SELECT id FROM clients WHERE phone = ?').get(identifier);
+          if (existingClient) {
+            db.prepare('UPDATE users SET client_id = ?, updated_at = ? WHERE id = ?')
+              .run(existingClient.id, clientTimestamp, user.id);
+          }
+        }
+      }
       audit({ actorUserId: user.id, action: 'USER_REGISTERED', entityType: 'USER', entityId: user.id, ip: req.ip });
     } else {
       if (!user || user.status !== 'ACTIVE') return res.status(403).json({ error: 'Compte introuvable ou suspendu.' });

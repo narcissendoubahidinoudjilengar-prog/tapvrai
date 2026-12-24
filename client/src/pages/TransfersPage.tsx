@@ -3,12 +3,12 @@ import { api, formatDate, formatXaf } from '../api';
 import { useAuth } from '../AuthContext';
 import { StatusBadge } from './Dashboard';
 
-const emptyForm = { senderClientId: '', receiverClientId: '', amount: '', sendingAgencyId: '', payingAgencyId: '', paymentMethod: 'AGENCY_CASH', paymentReference: '' };
+const emptyForm = { senderClientId: '', receiverClientId: '', receiverName: '', receiverPhone: '', amount: '', sendingAgencyId: '', payingAgencyId: '', paymentMethod: 'AGENCY_CASH', paymentReference: '' };
 
 export default function TransfersPage() {
   const { user } = useAuth();
   const staff = ['ADMIN','PROVINCE_MANAGER','AGENCY_MANAGER','AGENT'].includes(user?.role || '');
-  const canCreate = staff;
+  const canCreate = !!user?.role;
   const canPay = ['ADMIN','AGENCY_MANAGER','AGENT'].includes(user?.role || '');
   const canCancel = ['ADMIN','AGENCY_MANAGER'].includes(user?.role || '');
 
@@ -52,7 +52,15 @@ export default function TransfersPage() {
     event.preventDefault(); setBusy(true); setMessage(null);
     try {
       const idempotencyKey = crypto.randomUUID();
-      const data = await api('/transfers', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify({ ...form, senderClientId: Number(form.senderClientId), receiverClientId: Number(form.receiverClientId), amount: Number(form.amount), sendingAgencyId: Number(form.sendingAgencyId), payingAgencyId: Number(form.payingAgencyId) }) });
+      const payload: any = { amount: Number(form.amount), sendingAgencyId: Number(form.sendingAgencyId), payingAgencyId: Number(form.payingAgencyId), paymentMethod: form.paymentMethod, paymentReference: form.paymentReference };
+      if (staff) {
+        payload.senderClientId = Number(form.senderClientId);
+        payload.receiverClientId = Number(form.receiverClientId);
+      } else {
+        payload.receiverName = form.receiverName;
+        payload.receiverPhone = form.receiverPhone;
+      }
+      const data = await api('/transfers', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
       setCreated(data);
       setShowCreate(false);
       setForm(emptyForm);
@@ -138,16 +146,24 @@ export default function TransfersPage() {
       {showCreate && <div className="modal-backdrop" onClick={() => setShowCreate(false)}>
         <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={create}>
           <h2>Nouveau transfert</h2>
-          <label>Expéditeur</label>
-          <select value={form.senderClientId} onChange={(e) => setForm({ ...form, senderClientId: e.target.value })} required>
-            <option value="">Sélectionner</option>
-            {verifiedClients.map((c) => <option key={c.id} value={c.id}>{c.fullName} — {c.phone}</option>)}
-          </select>
-          <label>Bénéficiaire</label>
-          <select value={form.receiverClientId} onChange={(e) => setForm({ ...form, receiverClientId: e.target.value })} required>
-            <option value="">Sélectionner</option>
-            {verifiedClients.map((c) => <option key={c.id} value={c.id}>{c.fullName} — {c.phone}</option>)}
-          </select>
+          {staff ? <>
+            <label>Expéditeur</label>
+            <select value={form.senderClientId} onChange={(e) => setForm({ ...form, senderClientId: e.target.value })} required>
+              <option value="">Sélectionner</option>
+              {verifiedClients.map((c) => <option key={c.id} value={c.id}>{c.fullName} — {c.phone}</option>)}
+            </select>
+            <label>Bénéficiaire</label>
+            <select value={form.receiverClientId} onChange={(e) => setForm({ ...form, receiverClientId: e.target.value })} required>
+              <option value="">Sélectionner</option>
+              {verifiedClients.map((c) => <option key={c.id} value={c.id}>{c.fullName} — {c.phone}</option>)}
+            </select>
+          </> : <>
+            <div className="notice">Expéditeur : <strong>{user?.fullName}</strong> (votre compte)</div>
+            <label>Nom du bénéficiaire</label>
+            <input value={form.receiverName} onChange={(e) => setForm({ ...form, receiverName: e.target.value })} placeholder="Nom complet" />
+            <label>Téléphone du bénéficiaire</label>
+            <input value={form.receiverPhone} onChange={(e) => setForm({ ...form, receiverPhone: e.target.value })} placeholder="+235..." required />
+          </>}
           <label>Montant (XAF)</label>
           <input type="number" min="100" step="1" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
           {preview && <div className="notice">Frais : {formatXaf(preview.fee)} — Total encaissé : {formatXaf(preview.total)}</div>}
